@@ -1,10 +1,11 @@
 # ============================================================
-# nav2_params_offline_livox_50hz.yaml  —  50 Hz 稳定基线，仅 Livox，无相似度地图
+# nav2_params_offline_livox_50hz.yaml — 25 Hz 控制，50 Hz 速度平滑，双雷达代价地图
+# 以 base_link 为矩形中心，IMU 前 0.30 m、后 1.25 m，左右各 0.40 m，已含余量。
 #
 # local_costmap  : odom 系，rolling 20m，
-#                  livox_static_layer(/livox_costmap，实时点云) + inflation_layer
+#                  livox_static_layer(/dual_costmap) + inflation_layer
 # global_costmap : map 系，静态，
-#                  livox_static_layer(/livox_costmap) + inflation_layer
+#                  livox_static_layer(/dual_costmap) + inflation_layer
 # ============================================================
 
 bt_navigator:
@@ -17,6 +18,7 @@ bt_navigator:
     wait_for_service_timeout: 1000
     action_server_result_timeout: 900.0
     navigators: ["navigate_to_pose", "navigate_through_poses"]
+    default_nav_to_pose_bt_xml: "/home/ugv/colcon_ws/src/offline_nav2/config/behavior_trees/navigate_to_pose_wait_replan.xml"
     navigate_to_pose:
       plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
     navigate_through_poses:
@@ -30,12 +32,12 @@ controller_server:
     # FAST-LIO supplies pose / TF.  Its differentiated twist is not the
     # chassis velocity feedback used by the MPPI dynamic model.
     odom_topic: /bunker_odom
-    controller_frequency: 50.0
+    controller_frequency: 25.0
     costmap_update_timeout: 0.30
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.001
     min_theta_velocity_threshold: 0.001
-    failure_tolerance: 1000000.0
+    failure_tolerance: 1.0
     progress_checker_plugins: ["progress_checker"]
     goal_checker_plugins: ["general_goal_checker"]
     controller_plugins: ["FollowPath"]
@@ -43,8 +45,8 @@ controller_server:
 
     progress_checker:
       plugin: "nav2_controller::SimpleProgressChecker"
-      required_movement_radius: 0.01
-      movement_time_allowance: 1000000.0
+      required_movement_radius: 0.10
+      movement_time_allowance: 10.0
 
     general_goal_checker:
       stateful: True
@@ -54,8 +56,8 @@ controller_server:
 
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
-      time_steps: 100  # 100 × 0.02 s = 2.0 s prediction horizon
-      model_dt: 0.02  # Match controller_frequency: 50 Hz
+      time_steps: 65  # 65 × 0.04 s = 2.6 s prediction horizon
+      model_dt: 0.04  # Match controller_frequency: 25 Hz
       batch_size: 2000
       ax_max: 3.0
       ax_min: -2.0
@@ -66,11 +68,11 @@ controller_server:
       vy_std: 0.1
       wz_std: 0.3
       vx_max: 1.5
-      vx_min: -0.3
+      vx_min: 0.0
       vy_max: 0.0
       wz_max: 1.0
       iteration_count: 1
-      prune_distance: 2.5
+      prune_distance: 4.0
       transform_tolerance: 0.3
       temperature: 0.3
       gamma: 0.03
@@ -106,13 +108,13 @@ controller_server:
       CostCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 1.5
+        cost_weight: 3.81
         near_collision_cost: 253
         critical_cost: 300.0
-        consider_footprint: false
+        consider_footprint: true
         collision_cost: 1000000.0
         near_goal_distance: 1.0
-        trajectory_point_step: 2
+        trajectory_point_step: 1  # Check the footprint every 0.04 s
       PathAlignCritic:
         enabled: true
         cost_power: 1
@@ -140,7 +142,7 @@ controller_server:
 local_costmap:
   local_costmap:
     ros__parameters:
-      update_frequency: 5.0
+      update_frequency: 10.0
       publish_frequency: 2.0
       global_frame: odom
       robot_base_frame: base_link
@@ -148,20 +150,22 @@ local_costmap:
       width: 20
       height: 20
       resolution: 0.10
+      track_unknown_space: true
       transform_tolerance: 0.5
       initial_transform_timeout: 60.0
-      footprint: "[[-0.512, -0.389], [-0.512, 0.389], [0.512, 0.389], [0.512, -0.389]]"
-      footprint_padding: 0.02
+      footprint: "[[-0.775, -0.40], [-0.775, 0.40], [0.775, 0.40], [0.775, -0.40]]"
+      footprint_padding: 0.0
       plugins: ["livox_static_layer", "inflation_layer"]
       livox_static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
-        map_topic: /livox_costmap
+        map_topic: /dual_costmap
+        footprint_clearing_enabled: true
         map_subscribe_transient_local: False
         subscribe_to_updates: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
-        inflation_radius: 0.6
+        cost_scaling_factor: 2.0
+        inflation_radius: 1.5
       always_send_full_costmap: True
 
 global_costmap:
@@ -171,20 +175,21 @@ global_costmap:
       publish_frequency: 1.0
       global_frame: map
       robot_base_frame: base_link
-      footprint: "[[-0.512, -0.389], [-0.512, 0.389], [0.512, 0.389], [0.512, -0.389]]"
-      footprint_padding: 0.02
+      footprint: "[[-0.775, -0.40], [-0.775, 0.40], [0.775, 0.40], [0.775, -0.40]]"
+      footprint_padding: 0.0
       resolution: 0.10
       track_unknown_space: true
       plugins: ["livox_static_layer", "inflation_layer"]
       livox_static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
-        map_topic: /livox_costmap
+        map_topic: /dual_costmap
+        footprint_clearing_enabled: true
         map_subscribe_transient_local: False
         subscribe_to_updates: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
-        inflation_radius: 0.6
+        cost_scaling_factor: 2.0
+        inflation_radius: 1.5
       always_send_full_costmap: True
 
 planner_server:
@@ -196,7 +201,7 @@ planner_server:
       plugin: "nav2_navfn_planner::NavfnPlanner"
       tolerance: 0.5
       use_astar: false
-      allow_unknown: true
+      allow_unknown: false
 
 behavior_server:
   ros__parameters:
@@ -234,7 +239,7 @@ velocity_smoother:
     # acceleration and deceleration limits without stalling at zero speed.
     feedback: "OPEN_LOOP"
     max_velocity: [1.5, 0.0, 1.0]
-    min_velocity: [-0.3, 0.0, -1.0]
+    min_velocity: [0.0, 0.0, -1.0]
     max_accel: [3.0, 0.0, 1.5]
     max_decel: [-2.0, 0.0, -1.5]
     odom_topic: "/bunker_odom"
