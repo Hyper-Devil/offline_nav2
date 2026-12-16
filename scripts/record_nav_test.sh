@@ -96,7 +96,8 @@ TOPICS=(
   /local_plan
   /trajectories
   /cloud_registered_body
-  /livox_costmap
+  /dual_costmap_local
+  /dual_costmap_global
   /local_costmap/costmap
   /global_costmap/costmap
   /local_costmap/published_footprint
@@ -144,7 +145,8 @@ monitor_rate /cmd_vel cmd_vel_hz.log
 monitor_rate /bunker_odom bunker_odom_hz.log
 monitor_rate /Odometry fastlio_odom_hz.log
 monitor_rate /cloud_registered_body cloud_registered_body_hz.log
-monitor_rate /livox_costmap livox_costmap_hz.log
+monitor_rate /dual_costmap_local dual_costmap_hz.log
+monitor_rate /dual_costmap_global dual_costmap_global_hz.log
 
 deadline=$((START_EPOCH + DURATION_SEC))
 while kill -0 "${BAG_PID}" 2>/dev/null; do

@@ -2,10 +2,10 @@
 # nav2_params_offline_livox_50hz.yaml — 25 Hz 控制，50 Hz 速度平滑，双雷达代价地图
 # 以 base_link 为矩形中心，IMU 前 0.30 m、后 1.25 m，左右各 0.40 m，已含余量。
 #
-# local_costmap  : odom 系，rolling 20m，
-#                  livox_static_layer(/dual_costmap) + inflation_layer
-# global_costmap : map 系，静态，
-#                  livox_static_layer(/dual_costmap) + inflation_layer
+# local_costmap  : odom 系，滚动窗口 10 × 10 m，0.10 m/格
+#                  livox_static_layer(/dual_costmap_local) + inflation_layer
+# global_costmap : map 系，50 × 50 m，0.20 m/格
+#                  livox_static_layer(/dual_costmap_global) + inflation_layer
 # ============================================================
 
 bt_navigator:
@@ -63,7 +63,7 @@ controller_server:
       ax_min: -2.0
       ay_max: 3.0
       ay_min: -3.0
-      az_max: 1.5
+      az_max: 2.25
       vx_std: 0.25
       vy_std: 0.1
       wz_std: 0.3
@@ -143,12 +143,12 @@ local_costmap:
   local_costmap:
     ros__parameters:
       update_frequency: 10.0
-      publish_frequency: 2.0
+      publish_frequency: 20.0  # Allow publication on every 10 Hz update.
       global_frame: odom
       robot_base_frame: base_link
       rolling_window: true
-      width: 20
-      height: 20
+      width: 10
+      height: 10
       resolution: 0.10
       track_unknown_space: true
       transform_tolerance: 0.5
@@ -158,7 +158,7 @@ local_costmap:
       plugins: ["livox_static_layer", "inflation_layer"]
       livox_static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
-        map_topic: /dual_costmap
+        map_topic: /dual_costmap_local
         footprint_clearing_enabled: true
         map_subscribe_transient_local: False
         subscribe_to_updates: True
@@ -171,18 +171,20 @@ local_costmap:
 global_costmap:
   global_costmap:
     ros__parameters:
-      update_frequency: 1.0
-      publish_frequency: 1.0
+      update_frequency: 10.0
+      publish_frequency: 20.0  # Allow publication on every 10 Hz update.
       global_frame: map
       robot_base_frame: base_link
+      width: 50
+      height: 50
       footprint: "[[-0.775, -0.40], [-0.775, 0.40], [0.775, 0.40], [0.775, -0.40]]"
       footprint_padding: 0.0
-      resolution: 0.10
+      resolution: 0.20
       track_unknown_space: true
       plugins: ["livox_static_layer", "inflation_layer"]
       livox_static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
-        map_topic: /dual_costmap
+        map_topic: /dual_costmap_global
         footprint_clearing_enabled: true
         map_subscribe_transient_local: False
         subscribe_to_updates: True
@@ -240,8 +242,8 @@ velocity_smoother:
     feedback: "OPEN_LOOP"
     max_velocity: [1.5, 0.0, 1.0]
     min_velocity: [0.0, 0.0, -1.0]
-    max_accel: [3.0, 0.0, 1.5]
-    max_decel: [-2.0, 0.0, -1.5]
+    max_accel: [3.0, 0.0, 2.25]
+    max_decel: [-2.0, 0.0, -2.25]
     odom_topic: "/bunker_odom"
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]

@@ -8,13 +8,37 @@ waypoint_follower, or docking_server.  The velocity smoother remains active
 and applies the acceleration and deceleration limits in the parameter file.
 """
 
+import logging
 import os
+import re
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
+from launch.logging import launch_config
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def configure_console(context):
+    if LaunchConfiguration('screen_level').perform(context) == 'info':
+        return
+
+    # Launch wraps even ROS errors from child processes in INFO records.
+    # Filter the screen handler only, keeping node logs available for diagnosis.
+    def warn_or_higher(record):
+        if record.levelno >= logging.WARNING:
+            return True
+        if not record.name.endswith(('-stdout', '-stderr')):
+            return False
+        line = re.sub(r'\x1b\[[0-9;]*m', '', record.getMessage())
+        # Preserve untagged stderr (e.g. tracebacks and native library errors).
+        severity = re.search(r'\[(INFO|DEBUG|WARN(?:ING)?|ERROR|FATAL)\]', line)
+        if severity:
+            return severity.group(1) not in ('INFO', 'DEBUG')
+        return record.name.endswith('-stderr')
+
+    launch_config.get_screen_handler().addFilter(warn_or_higher)
 
 
 def generate_launch_description():
@@ -58,6 +82,8 @@ def generate_launch_description():
         DeclareLaunchArgument('use_rviz', default_value='true'),
         DeclareLaunchArgument('rviz_config_file', default_value=default_rviz_config),
         DeclareLaunchArgument('log_level', default_value='info'),
+        DeclareLaunchArgument('screen_level', default_value='warn', choices=['warn', 'info']),
+        OpaqueFunction(function=configure_console),
         Node(
             package='nav2_controller', executable='controller_server',
             name='controller_server', remappings=command_to_smoother, **common
@@ -86,7 +112,7 @@ def generate_launch_description():
         ),
         Node(
             package='rviz2', executable='rviz2', name='rviz2', output='screen',
-            arguments=['-d', rviz_config_file],
+            arguments=['-d', rviz_config_file, '--ros-args', '--log-level', log_level],
             parameters=[{'use_sim_time': use_sim_time}],
             condition=IfCondition(use_rviz),
         ),
